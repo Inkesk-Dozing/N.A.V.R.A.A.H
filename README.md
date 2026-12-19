@@ -1,7 +1,22 @@
 # N.A.V.R.A.A.H
 ### Navigation Assistant Via Real-time Awareness and Audio Help
 
-> A Python project that helps visually impaired people navigate the world around them using a camera and a speaker.
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3670A0.svg?logo=python&logoColor=ffdd54)](requirements.txt)
+[![YOLOv8](https://img.shields.io/badge/Vision-YOLOv8_ONNX-00B140.svg)](models/)
+[![Raspberry Pi](https://img.shields.io/badge/Hardware-Raspberry_Pi_%2B_Arduino-A22846.svg?logo=raspberrypi&logoColor=white)](hardware/)
+[![GitHub Stars](https://img.shields.io/github/stars/Inkesk-Dozing/N.A.V.R.A.A.H?style=social)](https://github.com/Inkesk-Dozing/N.A.V.R.A.A.H)
+
+> A Python assistive-vision framework that helps visually impaired people navigate safely using a camera, ultrasonic sensing, haptic vibration, and spoken directional audio.
+
+```mermaid
+flowchart LR
+    Cam["Camera Frame"] --> Vision["VisionSystem (YOLOv8 ONNX + Haar)"]
+    Ult["Ultrasonic Sensor (HC-SR04)"] --> Sensor["UltrasonicSensor"]
+    Vision --> Smooth["Temporal Smoothing & Priority Sort"]
+    Smooth --> Feedback["FeedbackSystem (TTS Thread + Haptic GPIO)"]
+    Sensor --> Feedback
+```
 
 ---
 
@@ -10,17 +25,17 @@
 Imagine you are blind. You cannot see walls, people, doors, or objects in front of you. This project acts like a pair of **AI-powered eyes with a voice**.
 
 It uses:
-- 📷 **A Camera** — to see the world in real time
-- 🧠 **An AI Model** — to figure out *what* is in the frame and *where* it is (left, ahead, or right)
-- 🔊 **A Speaker** — to say things like *"I see a person on your left and a wall directly ahead"*
-- 📳 **A Vibration Motor** — to buzz when something is dangerously close (this runs on a Raspberry Pi with physical hardware)
-- 📡 **An Ultrasonic Sensor** — like the reverse sensor in a car, it measures how far away the nearest object is in centimetres
+- 📷 **A Camera**, to see the world in real time
+- 🧠 **An AI Model**, to figure out *what* is in the frame and *where* it is (left, ahead, or right)
+- 🔊 **A Speaker**, to say things like *"I see a person on your left and a wall directly ahead"*
+- 📳 **A Vibration Motor**, to buzz when something is dangerously close (this runs on a Raspberry Pi with physical hardware)
+- 📡 **An Ultrasonic Sensor**, like the reverse sensor in a car, it measures how far away the nearest object is in centimetres
 
-On a **Windows laptop**, you can run and test it using just the built-in camera and speakers — no special hardware needed.
+On a **Windows laptop**, you can run and test it using just the built-in camera and speakers, no special hardware needed.
 
 ---
 
-## 📁 Project Structure — What Each File Does
+## 📁 Project Structure, What Each File Does
 
 ```
 N.A.V.R.A.A.H/
@@ -38,7 +53,7 @@ N.A.V.R.A.A.H/
 │   └── feedback.py      ← Says things out loud and controls vibration.
 │
 └── models/              ← The AI brain files (downloaded, not written by hand)
-    ├── yolov8n-oiv7.onnx   ← Main AI model — can recognise 600+ types of objects
+    ├── yolov8n-oiv7.onnx   ← Main AI model, can recognise 600+ types of objects
     ├── labels_oiv7.txt     ← List of all 600+ object names the AI knows
     └── ...                 ← Backup models (Caffe, TFLite) used if YOLO is missing
 ```
@@ -47,7 +62,7 @@ N.A.V.R.A.A.H/
 
 ## 🧩 How the Code Is Organised (OOP Explained Simply)
 
-The project uses **classes** — think of each class as a worker with a specific job.
+The project uses **classes**, think of each class as a worker with a specific job.
 
 ### `UltrasonicSensor` (in `hardware/sensor.py`)
 - **Job:** Measure distance to the nearest object.
@@ -72,18 +87,18 @@ The project uses **classes** — think of each class as a worker with a specific
 
 When `vision.detect(frame)` is called with one camera image, here is exactly what happens inside:
 
-### Step 1 — Run YOLOv8 (the main AI)
+### Step 1, Run YOLOv8 (the main AI)
 - The camera image is resized to 640×640 pixels and fed into the AI model.
 - The AI outputs bounding boxes: rectangles around objects it found, with a confidence score (0.0 to 1.0).
 - Only detections above **0.28 confidence** are kept. (Below this is considered unreliable noise.)
 - Each detected object's raw AI label (like `"Top, T-shirt, Sweatshirt"`) is translated to a plain name (like `"clothing"`) using a dictionary called `LABEL_MAP`.
 
-### Step 2 — Supplement with Face Detection (Haar Cascade)
+### Step 2, Supplement with Face Detection (Haar Cascade)
 - A simpler, faster algorithm specifically for detecting faces is also run.
 - If the main AI missed a person, this catches them.
-- **Only runs if "person" was not already found** — no double counting.
+- **Only runs if "person" was not already found**, no double counting.
 
-### Step 3 — Temporal Smoothing (Anti-Flicker)
+### Step 3, Temporal Smoothing (Anti-Flicker)
 - A single frame is not trusted immediately.
 - The system keeps a history of the **last 5 frames**.
 - An object must appear in a minimum number of frames to be confirmed as "really there":
@@ -92,7 +107,7 @@ When `vision.detect(frame)` is called with one camera image, here is exactly wha
   - **Small items like glasses, coins** → 3 out of 5 frames (prevent false positives)
 - This stops the AI from saying random objects that appeared for just one blurry frame.
 
-### Step 4 — Directional Awareness (Left / Ahead / Right)
+### Step 4, Directional Awareness (Left / Ahead / Right)
 - Every detected object has a bounding box. The centre X coordinate of that box tells us where it is in the frame.
 - The frame is divided into 3 zones:
   ```
@@ -101,7 +116,7 @@ When `vision.detect(frame)` is called with one camera image, here is exactly wha
   ```
 - So `"person"` at 20% → `"person on your left"`
 
-### Step 5 — Priority Sorting
+### Step 5, Priority Sorting
 - Not everything is equally important for a blind person.
 - Objects are sorted by an `ACCESSIBILITY_PRIORITIES` score:
   - `stairs`, `traffic light`, `wall` → Priority 9–10 (spoken first)
@@ -109,7 +124,7 @@ When `vision.detect(frame)` is called with one camera image, here is exactly wha
   - `clothing`, `glasses` → Priority 5–6
   - `book`, `pen` → Priority 3–4
 
-### Step 6 — Scene Memory (Anti-Repetition)
+### Step 6, Scene Memory (Anti-Repetition)
 - If an object was already announced, it is not announced again for a while (cooldown):
   - `wall` → 15 seconds (it is still there, no need to repeat)
   - `stairs`, `door` → 8 seconds
@@ -127,7 +142,7 @@ When `vision.detect(frame)` is called with one camera image, here is exactly wha
 | `DEBUG_VISION` | `True` = draw coloured boxes on screen around detected objects | `True` |
 | `DANGER_DISTANCE` | Distance in cm where vibration triggers immediately | `50` |
 | `WARNING_DISTANCE` | Distance in cm for a voice warning only | `100` |
-| `CONFIDENCE_THRESHOLD` | How certain the AI must be (0.0–1.0) — used by Caffe/TFLite fallback models | `0.5` |
+| `CONFIDENCE_THRESHOLD` | How certain the AI must be (0.0–1.0), used by Caffe/TFLite fallback models | `0.5` |
 | `LOOP_DELAY` | Seconds between each detection loop (lower = faster but more CPU) | `0.1` |
 
 ---
@@ -159,7 +174,7 @@ You should see `OK` at the end. The live camera test will open your webcam for ~
 ```powershell
 python main.py
 ```
-Point your laptop camera at the room — it will start announcing what it sees.
+Point your laptop camera at the room, it will start announcing what it sees.
 
 **Press `Ctrl + C`** to stop it cleanly.
 
@@ -192,9 +207,9 @@ On the actual device worn by a visually impaired person:
 
 | File | What it is | Size |
 |---|---|---|
-| `yolov8n-oiv7.onnx` | **Main AI** — knows 600+ objects (OIV7 dataset). Used on Windows/Pi. | 14 MB |
-| `mobilenet_ssd.caffemodel` | **Backup AI** — knows 20 objects. Used if YOLO fails. | 23 MB |
-| `detect.tflite` | **Lightweight AI** — designed for Raspberry Pi. | 4 MB |
+| `yolov8n-oiv7.onnx` | **Main AI**, knows 600+ objects (OIV7 dataset). Used on Windows/Pi. | 14 MB |
+| `mobilenet_ssd.caffemodel` | **Backup AI**, knows 20 objects. Used if YOLO fails. | 23 MB |
+| `detect.tflite` | **Lightweight AI**, designed for Raspberry Pi. | 4 MB |
 | `labels_oiv7.txt` | Text file listing all 600+ object names in order. | 6 KB |
 
 The system tries them in order: **YOLO → TFLite → Caffe → Haar Cascade (face only)**.
@@ -206,16 +221,20 @@ The system tries them in order: **YOLO → TFLite → Caffe → Haar Cascade (fa
 | Term | Meaning |
 |---|---|
 | **AI Model** | A file containing millions of learned patterns from training on labelled images. |
-| **ONNX** | A universal file format for AI models — works across frameworks. |
+| **ONNX** | A universal file format for AI models, works across frameworks. |
 | **Bounding Box** | A rectangle the AI draws around a detected object. |
 | **Confidence Score** | How sure the AI is (0 = not sure at all, 1.0 = 100% certain). |
 | **Thread** | A second task running alongside the main program simultaneously. |
-| **GPIO** | General Purpose Input/Output — the physical pins on a Raspberry Pi. |
+| **GPIO** | General Purpose Input/Output, the physical pins on a Raspberry Pi. |
 | **Mock** | Fake data used in tests so you don't need real hardware to test logic. |
-| **OIV7** | Open Images V7 — a dataset of 9 million labelled images used to train the AI. |
+| **OIV7** | Open Images V7, a dataset of 9 million labelled images used to train the AI. |
 | **Haar Cascade** | An older, simpler face-detection algorithm built into OpenCV. |
 | **Scene Memory** | A dictionary tracking when each object was last announced, to avoid repetition. |
 
 ---
 
 *Built for accessibility. Made in Python.*
+
+---
+
+<sub>Built by <a href="https://github.com/Inkesk-Dozing">@Inkesk-Dozing</a>. Also check out <a href="https://github.com/Inkesk-Dozing/MindSpace">MindSpace</a> and <a href="https://github.com/Inkesk-Dozing/Awaaz">Awaaz</a>.</sub>
